@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>미국 주식 4단계 장마감 레이더 (V2)</title>
+<style>
+  :root {
+    --bg: #0b1020; --card: #131b31; --card-sub: #1a2440; --border: #253357;
+    --text: #eef2ff; --muted: #94a3b8; --green: #34d399; --red: #f87171;
+    --blue: #60a5fa; --amber: #fbbf24; --purple: #a78bfa; --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; line-height: 1.45; }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .top-bar { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .top-bar h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  .top-bar .meta { font-size: 13px; color: var(--muted); }
+
+  .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; min-height: 24vh; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+  .stage-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .s1-badge { background: rgba(96,165,250,0.18); color: var(--blue); }
+  .s2-badge { background: rgba(167,139,250,0.18); color: var(--purple); }
+  .s4-badge { background: rgba(52,211,153,0.18); color: var(--green); }
+  .s34-badge { background: rgba(251,191,36,0.18); color: var(--amber); }
+
+  .regime-title { font-size: 22px; font-weight: 800; margin: 2px 0 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sub-tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--card-sub); border: 1px solid var(--border); color: var(--text); font-weight: 700; }
+  .oneliner { background: rgba(255,255,255,0.05); border-left: 3px solid var(--green); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; font-weight: 600; margin: 8px 0 14px; }
+
+  .gauge-wrap { margin: 16px 0 12px; }
+  .gauge-bar { position: relative; height: 12px; border-radius: 999px; display: flex; background: #1e293b; border: 1px solid var(--border); }
+  .g-seg { height: 100%; }
+  .g-crisis { width: 30%; background: rgba(248,113,113,0.75); border-radius: 999px 0 0 999px; }
+  .g-stress { width: 10%; background: rgba(251,146,60,0.75); }
+  .g-slow   { width: 10%; background: rgba(251,191,36,0.75); }
+  .g-exp    { width: 50%; background: rgba(52,211,153,0.75); border-radius: 0 999px 999px 0; }
+  .g-marker { position: absolute; top: -5px; width: 4px; height: 22px; background: #ffffff; border-radius: 2px; box-shadow: 0 0 8px rgba(255,255,255,0.9); transform: translateX(-50%); }
+  .g-pin { position: absolute; top: -25px; transform: translateX(-50%); background: #ffffff; color: #0b1020; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .gauge-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .gauge-labels span.active { color: var(--text); font-weight: 800; }
+
+  .s1-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mini-box { background: var(--card-sub); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .mini-box .lbl { font-size: 11px; color: var(--muted); }
+  .mini-box .val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .mini-box .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .sector-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 8px; }
+  .sector-pill { background: var(--card-sub); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .sector-pill .tkr { font-weight: 800; font-size: 15px; color: var(--purple); }
+  .sector-pill .kor { font-size: 13px; font-weight: 600; }
+
+  .section-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px; }
+  .section-head h2 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .section-head .hint { font-size: 12px; color: var(--muted); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .kpi .k-lbl { font-size: 12px; color: var(--muted); }
+  .kpi .k-val { font-size: 20px; font-weight: 800; margin: 4px 0 2px; }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); }
+
+  .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr.grp-row th { font-size: 11px; padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: center; }
+  th.grp-info { background: #16203a; color: var(--text); text-align: left !important; }
+  th.grp-s3 { background: rgba(251,191,36,0.12); color: var(--amber); border-left: 1px solid var(--border); }
+  th.grp-s4 { background: rgba(52,211,153,0.12); color: var(--green); border-left: 1px solid var(--border); }
+  thead tr.col-row th { padding: 10px 12px; text-align: right; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  thead tr.col-row th.left { text-align: left; }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid rgba(37,51,87,0.55); text-align: right; white-space: nowrap; }
+  tbody td.left { text-align: left; white-space: normal; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  .tkr-main { font-weight: 800; font-size: 14px; }
+  .co-name { font-size: 12px; color: var(--muted); display: block; }
+  .pos { color: var(--green); font-weight: 600; }
+  .neg { color: var(--red); font-weight: 600; }
+  .pill-ok { background: rgba(52,211,153,0.18); color: var(--green); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+  .pill-no { background: rgba(248,113,113,0.18); color: var(--red); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+  .pill-tier { background: rgba(251,191,36,0.18); color: var(--amber); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+  .footer-box { margin-top: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-bar">
+    <h1>미국 주식 4단계 장마감 레이더 <span style="font-size:12px;color:#34d399;">V2</span></h1>
+    <div class="meta" id="meta-line"></div>
+  </div>
+
+  <div class="hero-grid">
+    <div class="panel" id="stage1-panel"></div>
+    <div class="panel" id="stage2-panel"></div>
+  </div>
+
+  <div class="section-head">
+    <h2><span class="stage-badge s4-badge">STAGE 4</span> 전체 600종목 주가·추세 현황 (시장 폭)</h2>
+    <span class="hint">개별 종목의 최근 주가 흐름과 이동평균선(20·50·200일) 돌파 비율</span>
+  </div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+
+  <div class="section-head">
+    <h2><span class="stage-badge s34-badge">STAGE 3 × STAGE 4</span> 최종 매매 후보 TOP 20</h2>
+    <span class="hint">추세 정배열(종가&gt;50일선&gt;200일선) 통과 + 재무 펀더멘털 점수 상위순</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr class="grp-row">
+          <th class="grp-info" colspan="1">종목 정보</th>
+          <th class="grp-s3" colspan="3">Stage 3 · 재무/펀더멘털 (기업 체력)</th>
+          <th class="grp-s4" colspan="5">Stage 4 · 주가 변동/추세 (매매 타이밍)</th>
+        </tr>
+        <tr class="col-row">
+          <th class="left">티커 / 기업명</th>
+          <th>등급 (A=최상)</th>
+          <th>재무점수</th>
+          <th>공시경과</th>
+          <th>종가($)</th>
+          <th>1일 등락</th>
+          <th>20일 등락</th>
+          <th>추세 상태</th>
+          <th>경고</th>
+        </tr>
+      </thead>
+      <tbody id="cand-body"></tbody>
+    </table>
+  </div>
+
+  <div class="footer-box" id="unrated-box"></div>
+</div>
+
+<script>
+const DATA = {"schema_version": "2.1-v2-subregime", "stage1_2_context": {"regime_as_of": "2026-12-29", "current_regime": "EXPANSION", "sub_regime": "EXP_HEALTHY", "market_score": 69.9353, "cap_state": "NONE", "risk_budget": 1.0, "tier1_sectors": ["XLF", "XLP", "XLV", "XLY"]}, "market_breadth": {"as_of_date": "2026-12-31", "active_universe_count": 599, "stale_price_excluded_count": 1, "unrated_count": 116, "advancing_ratio_1d": 0.3222, "above_ma20_ratio": 0.5576, "above_ma50_ratio": 0.4441, "above_ma200_ratio": 0.5509, "equal_weight_ret_1d": -0.0044, "equal_weight_ret_20d": -0.0097}, "top_candidates": [{"ticker": "PLTR", "company_name": "Palantir Technologies Inc.", "close": 208.53, "ret_1d_pct": 0.83, "ret_20d_pct": 23.84, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 100.0, "pit_stale_days": 29, "warnings": []}, {"ticker": "VLO", "company_name": "Valero Energy Corporation", "close": 378.55, "ret_1d_pct": 0.91, "ret_20d_pct": 6.12, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.91, "pit_stale_days": 31, "warnings": []}, {"ticker": "PSX", "company_name": "Phillips 66", "close": 261.85, "ret_1d_pct": 3.11, "ret_20d_pct": 6.48, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.29, "pit_stale_days": 29, "warnings": []}, {"ticker": "FTNT", "company_name": "Fortinet, Inc.", "close": 208.01, "ret_1d_pct": 2.57, "ret_20d_pct": 44.03, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.08, "pit_stale_days": 29, "warnings": []}, {"ticker": "CBOE", "company_name": "Cboe Global Markets, Inc.", "close": 382.36, "ret_1d_pct": 0.66, "ret_20d_pct": 5.07, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 96.45, "pit_stale_days": 30, "warnings": []}, {"ticker": "ISRG", "company_name": "Intuitive Surgical, Inc.", "close": 432.49, "ret_1d_pct": -0.9, "ret_20d_pct": 0.85, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 95.82, "pit_stale_days": 29, "warnings": []}, {"ticker": "ANET", "company_name": "Arista Networks, Inc.", "close": 233.24, "ret_1d_pct": 0.22, "ret_20d_pct": 19.18, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 95.62, "pit_stale_days": 30, "warnings": []}, {"ticker": "DXCM", "company_name": "DexCom, Inc.", "close": 82.13, "ret_1d_pct": 0.45, "ret_20d_pct": -0.46, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 94.78, "pit_stale_days": 29, "warnings": []}, {"ticker": "IDXX", "company_name": "IDEXX Laboratories, Inc.", "close": 729.25, "ret_1d_pct": -0.12, "ret_20d_pct": 2.82, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 93.11, "pit_stale_days": 29, "warnings": []}, {"ticker": "NUE", "company_name": "Nucor Corporation", "close": 283.85, "ret_1d_pct": 1.86, "ret_20d_pct": 9.65, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 92.28, "pit_stale_days": 29, "warnings": []}, {"ticker": "GRMN", "company_name": "Garmin Ltd.", "close": 285.73, "ret_1d_pct": -0.24, "ret_20d_pct": -0.07, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 91.65, "pit_stale_days": 29, "warnings": []}, {"ticker": "OKTA", "company_name": "Okta, Inc.", "close": 242.5, "ret_1d_pct": 4.99, "ret_20d_pct": 12.16, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.81, "pit_stale_days": 29, "warnings": []}, {"ticker": "CVX", "company_name": "Chevron Corporation", "close": 215.13, "ret_1d_pct": 0.9, "ret_20d_pct": 1.48, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.4, "pit_stale_days": 29, "warnings": []}, {"ticker": "ABNB", "company_name": "Airbnb, Inc.", "close": 181.71, "ret_1d_pct": -0.23, "ret_20d_pct": -1.53, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.19, "pit_stale_days": 30, "warnings": []}, {"ticker": "NXPI", "company_name": "NXP Semiconductors N.V.", "close": 269.14, "ret_1d_pct": -1.03, "ret_20d_pct": 4.82, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 88.73, "pit_stale_days": 29, "warnings": []}, {"ticker": "EW", "company_name": "Edwards Lifesciences Corporatio", "close": 105.3, "ret_1d_pct": -0.09, "ret_20d_pct": 0.34, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.68, "pit_stale_days": 29, "warnings": []}, {"ticker": "REGN", "company_name": "Regeneron Pharmaceuticals, Inc.", "close": 1048.05, "ret_1d_pct": 0.77, "ret_20d_pct": 8.09, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.27, "pit_stale_days": 29, "warnings": []}, {"ticker": "COP", "company_name": "ConocoPhillips", "close": 139.56, "ret_1d_pct": 1.4, "ret_20d_pct": 0.78, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.06, "pit_stale_days": 29, "warnings": []}, {"ticker": "SPGI", "company_name": "S&P Global Inc.", "close": 466.76, "ret_1d_pct": -0.63, "ret_20d_pct": -0.26, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 86.64, "pit_stale_days": 31, "warnings": []}, {"ticker": "CRWD", "company_name": "CrowdStrike Holdings, Inc.", "close": 263.13, "ret_1d_pct": 1.48, "ret_20d_pct": 11.86, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 85.59, "pit_stale_days": 29, "warnings": []}], "unrated_isolated": ["AAL", "AAP", "AIG", "AIV", "ALK", "AMG", "AN", "ANF", "ATI", "AYI", "BALL", "BBT", "BBWI", "BHF", "BIO", "BTU", "BWA", "CAG", "CE", "CLF", "CNX", "COTY", "CPB", "CPRI", "CPWR", "CZR", "DOW", "DXC", "EMN", "ENPH", "EP", "EPAM", "ETSY", "FCX", "FERG", "FHN", "FLR", "FLS", "FMC", "FOSL", "FOX", "FOXA", "FTI", "GHC", "GME", "GNW", "GT", "HOG", "HONA", "HP", "HRB", "IBKR", "IPGP", "JEF", "KMX", "KSS", "LKQ", "LNC", "LUMN", "LW", "M", "MAC", "MAT", "MHK", "MOH", "MTCH", "MUR", "NBR", "NKTR", "NOV", "NWL", "NWSA", "O", "OI", "OXY", "PARA", "PAYC", "PBI", "PENN", "PNC", "POOL", "PRGO", "PVH", "Q", "R", "RHI", "RIG", "RRC", "SATS", "SEDG", "SIG", "SKYD", "SLG", "SLM", "SOLS", "TDC", "TFC", "TFX", "THC", "TRIP", "UA", "UNM", "URBN", "VFC", "VMRK", "VNO", "VNT", "VTR", "VYLR", "WEC", "WELL", "WHR", "WU", "XRAY", "XRX", "ZION"], "stale_price_excluded": ["MKTX"]};
+
+const SUB_REGIME_MAP = {
+  "EXP_SURGE":   { parent: "EXPANSION", label: "초강세 확장", color: "#34d399", quote: "파멸적 상승!! 올라탄 흐름을 지키되, 너무 커진 종목만 제자리로 맞춰보세요." },
+  "EXP_HEALTHY": { parent: "EXPANSION", label: "건전 확장",   color: "#34d399", quote: "달달해서 맛있는데! 정해진 기준대로 우량주·강한 업종을 조금씩 담아보세요." },
+  "SLOW_CAP":    { parent: "SLOWDOWN",  label: "상한 제한 둔화", color: "#fbbf24", quote: "영웅호걸의 시간이다! 서두르지 말고, 기준선이 다시 살아나는지 지켜보세요." },
+  "SLOW_DRIFT":  { parent: "SLOWDOWN",  label: "완만 둔화",   color: "#fbbf24", quote: "어어 점마 왜 저러냐...? 많이 오른 종목부터 조금씩 덜어낼지 따져보세요." },
+  "STR_CAP":     { parent: "STRESS",    label: "경보 상한 경계", color: "#fb923c", quote: "돔황챠~ 한 번에 다 팔기보다, 약한 종목부터 줄일지 점검해 보세요." },
+  "STR_HEAVY":   { parent: "STRESS",    label: "무거운 경계", color: "#fb923c", quote: "꽉 잡아!! 새 매수는 미루고, 버틸 수 있는 현금 여유를 늘려보세요." },
+  "CRI_SHOCK":   { parent: "CRISIS",    label: "위기 충격",   color: "#f87171", quote: "살려만 다오!! 무리한 투자는 줄이고, 현금 여유를 늘리며 지켜보세요." },
+  "CRI_EXTREME": { parent: "CRISIS",    label: "극단 위기",   color: "#ef4444", quote: "영차고 나발이고 망했어요… 추가 매수·물타기·레버리지 전면 중단, 현금·단기채만 지키세요." }
+};
+
+const SECTOR_MAP = {
+  "XLF": "금융 (은행·보험)", "XLP": "필수소비재 (식품·생활)", "XLV": "헬스케어 (제약·의료)",
+  "XLY": "임의소비재 (유통·자동차)", "XLK": "기술 (IT·반도체)", "XLI": "산업재 (항공·기계)",
+  "XLE": "에너지 (석유·가스)", "XLU": "유틸리티 (전력·수도)", "XLB": "소재 (화학·금속)",
+  "XLRE": "부동산 (리츠)", "XLC": "커뮤니케이션 (미디어·통신)"
+};
+
+const ctx = DATA.stage1_2_context || {};
+const mb = DATA.market_breadth || {};
+
+document.getElementById("meta-line").textContent =
+  `주가 기준일: ${mb.as_of_date || "-"} | 1·2단계 V2 기준일: ${ctx.regime_as_of || "-"} | 지연제외: ${mb.stale_price_excluded_count ?? 0}종목`;
+
+const subKey = ctx.sub_regime || "EXP_HEALTHY";
+const subInfo = SUB_REGIME_MAP[subKey] || SUB_REGIME_MAP["EXP_HEALTHY"];
+const regKey = (ctx.current_regime || subInfo.parent).toUpperCase();
+const scoreNum = ctx.market_score != null ? Math.max(0, Math.min(100, Number(ctx.market_score))) : 0;
+const riskPct = ctx.risk_budget != null ? `${Math.round(ctx.risk_budget * 100)}%` : "100%";
+const capText = (!ctx.cap_state || ctx.cap_state === "NONE") ? "제한 없음" : ctx.cap_state;
+
+document.getElementById("stage1-panel").innerHTML = `
+  <div>
+    <span class="stage-badge s1-badge">STAGE 1 · 거시 시장 진단 (V2 · 8단계 세분화)</span>
+    <div class="regime-title" style="color:${subInfo.color}">
+      ${regKey} <span class="sub-tag">${subInfo.label}</span>
+    </div>
+    <div class="oneliner" style="border-left-color:${subInfo.color}">${subInfo.quote}</div>
+    <div class="gauge-wrap">
+      <div class="gauge-bar">
+        <div class="g-seg g-crisis" title="CRISIS (0~30)"></div>
+        <div class="g-seg g-stress" title="STRESS (30~40)"></div>
+        <div class="g-seg g-slow" title="SLOWDOWN (40~50)"></div>
+        <div class="g-seg g-exp" title="EXPANSION (50~100)"></div>
+        <div class="g-pin" style="left:${scoreNum}%">${scoreNum.toFixed(1)}점</div>
+        <div class="g-marker" style="left:${scoreNum}%"></div>
+      </div>
+      <div class="gauge-labels">
+        <span class="${regKey==='CRISIS'?'active':''}">위기 (0~30)</span>
+        <span class="${regKey==='STRESS'?'active':''}">경계 (30~40)</span>
+        <span class="${regKey==='SLOWDOWN'?'active':''}">둔화 (40~50)</span>
+        <span class="${regKey==='EXPANSION'?'active':''}">확장 (50~100)</span>
+      </div>
+    </div>
+  </div>
+  <div class="s1-metrics">
+    <div class="mini-box">
+      <div class="lbl">시장 종합 점수</div>
+      <div class="val">${scoreNum.toFixed(1)} <span style="font-size:12px;color:#94a3b8">/ 100</span></div>
+      <div class="sub">50↑ 확장 · 30↓ 위기</div>
+    </div>
+    <div class="mini-box">
+      <div class="lbl">상한선 (Cap)</div>
+      <div class="val">${capText}</div>
+      <div class="sub">추세·신용 강제 제한</div>
+    </div>
+    <div class="mini-box">
+      <div class="lbl">권장 주식 비중</div>
+      <div class="val" style="color:${subInfo.color}">${riskPct}</div>
+      <div class="sub">V2 레짐 기준 목표</div>
+    </div>
+  </div>
+`;
+
+const tier1 = ctx.tier1_sectors || ["XLF", "XLP", "XLV", "XLY"];
+document.getElementById("stage2-panel").innerHTML = `
+  <div>
+    <span class="stage-badge s2-badge">STAGE 2 · 1티어 주도 섹터</span>
+    <div class="regime-title" style="font-size:19px;">현재 자금이 몰리는 상위 섹터 (${tier1.length}개)</div>
+    <div class="oneliner" style="border-left-color:#a78bfa;color:#e2e8f0;">미국 증시 11개 섹터 중 상대 모멘텀과 추세가 가장 강한 그룹입니다. 종목 선정 시 우선 참고하세요.</div>
+  </div>
+  <div class="sector-list">
+    ${tier1.map(s => `
+      <div class="sector-pill">
+        <span class="tkr">${s}</span>
+        <span class="kor">${SECTOR_MAP[s] || s}</span>
+      </div>
+    `).join("")}
+  </div>
+`;
+
+const pct = v => (v == null ? "-" : `${(v * 100).toFixed(1)}%`);
+const kpis = [
+  { lbl: "유효 분석 종목", val: `${mb.active_universe_count ?? "-"}개`, sub: "전체 600종목 중 정상" },
+  { lbl: "당일 상승 비율", val: pct(mb.advancing_ratio_1d), sub: "전일 대비 오른 종목" },
+  { lbl: "단기 추세 (MA20↑)", val: pct(mb.above_ma20_ratio), sub: "20일선 위 종목 비율" },
+  { lbl: "중기 추세 (MA50↑)", val: pct(mb.above_ma50_ratio), sub: "50일선 위 종목 비율" },
+  { lbl: "장기 추세 (MA200↑)", val: pct(mb.above_ma200_ratio), sub: "200일선 위 종목 비율" },
+  { lbl: "재무 미평가 (UNRATED)", val: `${mb.unrated_count ?? (DATA.unrated_isolated||[]).length}개`, sub: "공시 결측·만료 격리" },
+];
+document.getElementById("kpi-grid").innerHTML = kpis.map(k => `
+  <div class="kpi">
+    <div class="k-lbl">${k.lbl}</div>
+    <div class="k-val">${k.val}</div>
+    <div class="k-sub">${k.sub}</div>
+  </div>
+`).join("");
+
+const fmtPct = v => {
+  if (v == null) return "-";
+  const cls = v > 0 ? "pos" : (v < 0 ? "neg" : "");
+  return `<span class="${cls}">${v > 0 ? "+" : ""}${v.toFixed(2)}%</span>`;
+};
+document.getElementById("cand-body").innerHTML = (DATA.top_candidates || []).map(c => `
+  <tr>
+    <td class="left">
+      <span class="tkr-main">${c.ticker}</span>
+      <span class="co-name">${c.company_name || c.ticker}</span>
+    </td>
+    <td><span class="pill-tier">${c.fundamental_tier}등급</span></td>
+    <td><strong>${c.fundamental_score != null ? c.fundamental_score.toFixed(1) : "-"}</strong></td>
+    <td style="color:#94a3b8">${c.pit_stale_days != null ? c.pit_stale_days + "일 전" : "-"}</td>
+    <td>$${c.close != null ? c.close.toFixed(2) : "-"}</td>
+    <td>${fmtPct(c.ret_1d_pct)}</td>
+    <td>${fmtPct(c.ret_20d_pct)}</td>
+    <td>${c.trend_ok ? '<span class="pill-ok">정배열 OK</span>' : '<span class="pill-no">추세 미달</span>'}</td>
+    <td style="color:#fbbf24">${(c.warnings && c.warnings.length) ? c.warnings.join(", ") : "-"}</td>
+  </tr>
+`).join("");
+
+const unrated = DATA.unrated_isolated || [];
+document.getElementById("unrated-box").innerHTML =
+  `<strong>UNRATED 격리 종목 (${unrated.length}개):</strong> 최근 180일 이내 유효 펀더멘털 점수가 없어 후보군에서 자동 분리됨 — ${unrated.join(", ")}`;
+</script>
+</body>
+</html>
