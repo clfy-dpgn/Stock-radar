@@ -1,0 +1,32 @@
+name: Daily Radar Update
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-radar-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet pandas numpy pyarrow yfinance
+      - run: python scripts/build_daily_radar.py
+      - name: Commit & Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/radar_tab1.json index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: daily radar update $(date +'%Y-%m-%d')"
+            git pull --rebase
+            git push
+          fi
