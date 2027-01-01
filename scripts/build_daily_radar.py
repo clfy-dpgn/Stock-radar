@@ -134,7 +134,7 @@ def run_stage2(closes: pd.DataFrame):
     as_of = str(sec_df.index[-1].date())
     cur = calc(sec_df, len(sec_df) - 1)
     prev2w = calc(sec_df, len(sec_df) - 11)[["ticker", "lead_score"]].rename(columns={"lead_score": "lead_2w"})
-        cur = cur.merge(prev2w, on="ticker", how="left")
+    cur = cur.merge(prev2w, on="ticker", how="left")
 
     def _num(row, key, default=0.0):
         val = row[key] if key in row.index else default
