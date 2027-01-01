@@ -1,0 +1,31 @@
+name: Weekly Radar Report
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-radar-main
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python scripts/build_weekly_report.py
+      - name: Commit & Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/weekly_report.md data/radar_prev_week.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: weekly report $(date +'%Y-%m-%d')"
+            git pull --rebase
+            git push
+          fi
