@@ -149,6 +149,7 @@ def run_stage2(closes: pd.DataFrame):
         return "중립"
 
     cur["status"] = cur.apply(judge, axis=1)
+    print(cur[cur["ticker"].isin(["XLV", "XLC", "XLE"])][["ticker", "confirm_score", "lead_score", "rs_1m", "rs_accel", "status"]].to_dict("records"))
     cur = cur.sort_values(["confirm_score", "lead_score"], ascending=[False, False]).reset_index(drop=True)
     return {
         "as_of_date": as_of,
