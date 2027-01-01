@@ -134,28 +134,63 @@ def run_stage2(closes: pd.DataFrame):
     as_of = str(sec_df.index[-1].date())
     cur = calc(sec_df, len(sec_df) - 1)
     prev2w = calc(sec_df, len(sec_df) - 11)[["ticker", "lead_score"]].rename(columns={"lead_score": "lead_2w"})
-    cur = cur.merge(prev2w, on="ticker", how="left")
+        cur = cur.merge(prev2w, on="ticker", how="left")
+
+    def _num(row, key, default=0.0):
+        val = row[key] if key in row.index else default
+        if val is None or pd.isna(val):
+            return float(default)
+        return float(val)
 
     def judge(r):
-        l_all = (r["rs_1m"] > 0 and r["rs_3m"] > 0 and r["rs_6m"] > 0 and r["rel_ma50"] > 0 and r["rel_ma200"] > 0)
-        l_any = (r["rs_6m"] > 0 or r["rel_ma200"] > 0)
-        mid = (r["confirm_score"] >= 65 and r["rs_3m"] > 0 and r["rel_ma50"] > 0 and l_any)
-        if mid and (r["rs_1m"] <= 0 or r["rs_accel"] < -0.005): return "둔화"
-        if r["confirm_score"] >= 75 and l_all: return "강한 주도"
-        if mid and r["rs_1m"] > 0: return "주도"
-        if r["lead_score"] >= 60 and r["lead_2w"] >= 60 and r["rs_1m"] > 0 and r["rel_ma50"] > 0: return "부상"
-        if r["lead_score"] >= 45 and r["rs_1m"] > 0 and r["rel_ma50"] > 0 and (r["rs_1w_rank"] <= 3 or r["rs_accel"] > 0): return "선행후보"
-        if r["confirm_score"] < 30 and r["rs_1m"] < 0 and r["rs_3m"] < 0: return "약세"
+        rs_1m = _num(r, "rs_1m")
+        rs_3m = _num(r, "rs_3m")
+        rs_6m = _num(r, "rs_6m")
+        rel_50 = _num(r, "rel_ma50")
+        rel_200 = _num(r, "rel_ma200")
+        rs_accel = _num(r, "rs_accel")
+        rs_1w_rank = _num(r, "rs_1w_rank", default=999.0)
+        confirm = _num(r, "confirm_score")
+        lead = _num(r, "lead_score")
+        lead_2w = _num(r, "lead_2w")
+
+        l_all = (rs_1m > 0) and (rs_3m > 0) and (rs_6m > 0) and (rel_50 > 0) and (rel_200 > 0)
+        l_any = (rs_6m > 0) or (rel_200 > 0)
+        trend_core = (rs_3m > 0) and (rel_50 > 0) and l_any
+
+        # 1) 선행 포착: 단기 상대강도·가속도가 살아나는 상승 초입을 먼저 감지
+        if lead >= 55 and rs_1m > 0 and (rs_1w_rank <= 3 or rs_accel > 0.005):
+            return "부상"
+        if lead >= 45 and rs_1m > 0 and (rel_50 > 0 or rs_1w_rank <= 4):
+            return "선행후보"
+
+        # 2) 주도 확정: 가속도 일시 흔들림보다 중기 추세·상대강도 유지를 우선
+        if confirm >= 75 and l_all:
+            return "강한 주도"
+        if confirm >= 65 and trend_core and rs_1m > -0.01:
+            return "주도"
+
+        # 3) 진짜 둔화: 확인점수는 남아 있으나 1개월 RS 음전환 + 가속도 꺾임이 동반된 경우만
+        if confirm >= 60 and rs_1m <= 0 and rs_accel < -0.025:
+            return "둔화"
+
+        # 4) 약세 / 중립
+        if confirm < 30 and rs_1m < 0 and rs_3m < 0:
+            return "약세"
         return "중립"
 
     cur["status"] = cur.apply(judge, axis=1)
-    print(cur[cur["ticker"].isin(["XLV", "XLC", "XLE"])][["ticker", "confirm_score", "lead_score", "rs_1m", "rs_accel", "status"]].to_dict("records"))
     cur = cur.sort_values(["confirm_score", "lead_score"], ascending=[False, False]).reset_index(drop=True)
     return {
         "as_of_date": as_of,
         "leaderboard": [
-            {"ticker": r["ticker"], "sector_kr": r["sector_kr"], "status": r["status"],
-             "confirm_score": int(r["confirm_score"]), "lead_score": int(r["lead_score"])}
+            {
+                "ticker": r["ticker"],
+                "sector_kr": r["sector_kr"],
+                "status": r["status"],
+                "confirm_score": int(_num(r, "confirm_score")),
+                "lead_score": int(_num(r, "lead_score")),
+            }
             for _, r in cur.iterrows()
         ],
     }
