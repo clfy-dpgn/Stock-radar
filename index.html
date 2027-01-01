@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장마감 레이더 MVP</title>
+<style>
+  :root { --bg:#0b1020; --card:#131b33; --muted:#94a3b8; --text:#e2e8f0; --ok:#22c55e; --warn:#f59e0b; --line:#243052; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; background:var(--bg); color:var(--text); padding:16px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .k { font-size:11px; color:var(--muted); }
+  .v { font-size:20px; font-weight:700; margin-top:4px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:13px; }
+  th,td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  .tag { display:inline-block; padding:2px 6px; border-radius:6px; font-size:11px; background:rgba(245,158,11,.18); color:#fbbf24; margin-right:4px; }
+  .ok { color:var(--ok); font-weight:700; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:14px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage12-badge" style="background:#0f172a;color:#e2e8f0;padding:8px 14px;font-size:12px;border-bottom:1px solid #334155;font-family:monospace;">Stage1: <b>EXPANSION</b> (score 69.9353, cap NONE, risk 1.0) | Stage2 TIER_1: <b>XLF, XLP, XLV, XLY</b> | as_of 2026-12-29</div>
+<h1 id="title">장마감 레이더</h1>
+<div class="sub" id="meta"></div>
+<div class="grid" id="kpis"></div>
+<table>
+  <thead>
+    <tr><th>티커</th><th>종가</th><th>1일</th><th>20일</th><th>추세</th><th>등급</th><th>점수</th><th>경고</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="box" id="unrated"></div>
+<script>
+const D = /*__RADAR_DATA_START__*/{"schema_version": "1.2-full600-ctx", "stage1_2_context": {"regime_source": "stage1_market.parquet", "regime_as_of": "2026-12-29", "current_regime": "EXPANSION", "raw_regime": "EXPANSION", "market_score": 69.9353, "cap_state": "NONE", "risk_budget": 1.0, "risk_per_trade": 0.01, "regime_weights": {"EXPANSION": 0.287, "SLOWDOWN": 0.352, "STRESS": 0.206, "CRISIS": 0.155}, "sector_source": "stage2_sector.parquet", "stage2_as_of": "2026-12-29", "stage2_top_sectors": ["XLF", "XLP", "XLV", "XLY"], "stage2_benchmark": {"range": "2002-01-02~2026-12-29", "tier1_cagr": 0.1024, "tier1_mdd": -0.4898, "spy_cagr": 0.1061, "spy_mdd": -0.552}}, "market_breadth": {"as_of_date": "2026-12-31", "active_universe_count": 599, "stale_price_excluded_count": 1, "advancing_ratio_1d": 0.3222, "equal_weight_ret_1d": -0.0044, "equal_weight_ret_20d": -0.0097}, "top_candidates": [{"ticker": "PLTR", "close": 208.53, "ret_1d_pct": 0.83, "ret_20d_pct": 23.84, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 100.0, "pit_stale_days": 29, "warnings": []}, {"ticker": "VLO", "close": 378.55, "ret_1d_pct": 0.91, "ret_20d_pct": 6.12, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.91, "pit_stale_days": 31, "warnings": []}, {"ticker": "PSX", "close": 261.85, "ret_1d_pct": 3.11, "ret_20d_pct": 6.48, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.29, "pit_stale_days": 29, "warnings": []}, {"ticker": "FTNT", "close": 208.01, "ret_1d_pct": 2.57, "ret_20d_pct": 44.03, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 97.08, "pit_stale_days": 29, "warnings": []}, {"ticker": "CBOE", "close": 382.36, "ret_1d_pct": 0.66, "ret_20d_pct": 5.07, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 96.45, "pit_stale_days": 30, "warnings": []}, {"ticker": "ISRG", "close": 432.49, "ret_1d_pct": -0.9, "ret_20d_pct": 0.85, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 95.82, "pit_stale_days": 29, "warnings": []}, {"ticker": "ANET", "close": 233.24, "ret_1d_pct": 0.22, "ret_20d_pct": 19.18, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 95.62, "pit_stale_days": 30, "warnings": []}, {"ticker": "DXCM", "close": 82.13, "ret_1d_pct": 0.45, "ret_20d_pct": -0.46, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 94.78, "pit_stale_days": 29, "warnings": []}, {"ticker": "IDXX", "close": 729.25, "ret_1d_pct": -0.12, "ret_20d_pct": 2.82, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 93.11, "pit_stale_days": 29, "warnings": []}, {"ticker": "NUE", "close": 283.85, "ret_1d_pct": 1.86, "ret_20d_pct": 9.65, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 92.28, "pit_stale_days": 29, "warnings": []}, {"ticker": "GRMN", "close": 285.73, "ret_1d_pct": -0.24, "ret_20d_pct": -0.07, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 91.65, "pit_stale_days": 29, "warnings": []}, {"ticker": "OKTA", "close": 242.5, "ret_1d_pct": 4.99, "ret_20d_pct": 12.16, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.81, "pit_stale_days": 29, "warnings": []}, {"ticker": "CVX", "close": 215.13, "ret_1d_pct": 0.9, "ret_20d_pct": 1.48, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.4, "pit_stale_days": 29, "warnings": []}, {"ticker": "ABNB", "close": 181.71, "ret_1d_pct": -0.23, "ret_20d_pct": -1.53, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 90.19, "pit_stale_days": 30, "warnings": []}, {"ticker": "NXPI", "close": 269.14, "ret_1d_pct": -1.03, "ret_20d_pct": 4.82, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 88.73, "pit_stale_days": 29, "warnings": []}, {"ticker": "EW", "close": 105.3, "ret_1d_pct": -0.09, "ret_20d_pct": 0.34, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.68, "pit_stale_days": 29, "warnings": []}, {"ticker": "REGN", "close": 1048.05, "ret_1d_pct": 0.77, "ret_20d_pct": 8.09, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.27, "pit_stale_days": 29, "warnings": []}, {"ticker": "COP", "close": 139.56, "ret_1d_pct": 1.4, "ret_20d_pct": 0.78, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 87.06, "pit_stale_days": 29, "warnings": []}, {"ticker": "SPGI", "close": 466.76, "ret_1d_pct": -0.63, "ret_20d_pct": -0.26, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 86.64, "pit_stale_days": 31, "warnings": []}, {"ticker": "CRWD", "close": 263.13, "ret_1d_pct": 1.48, "ret_20d_pct": 11.86, "trend_ok": true, "fundamental_tier": "A", "fundamental_score": 85.59, "pit_stale_days": 29, "warnings": []}], "unrated_isolated": ["AAL", "AAP", "AIG", "AIV", "ALK", "AMG", "AN", "ANF", "ATI", "AYI", "BALL", "BBT", "BBWI", "BHF", "BIO", "BTU", "BWA", "CAG", "CE", "CLF", "CNX", "COTY", "CPB", "CPRI", "CPWR", "CZR", "DOW", "DXC", "EMN", "ENPH", "EP", "EPAM", "ETSY", "FCX", "FERG", "FHN", "FLR", "FLS", "FMC", "FOSL", "FOX", "FOXA", "FTI", "GHC", "GME", "GNW", "GT", "HOG", "HONA", "HP", "HRB", "IBKR", "IPGP", "JEF", "KMX", "KSS", "LKQ", "LNC", "LUMN", "LW", "M", "MAC", "MAT", "MHK", "MOH", "MTCH", "MUR", "NBR", "NKTR", "NOV", "NWL", "NWSA", "O", "OI", "OXY", "PARA", "PAYC", "PBI", "PENN", "PNC", "POOL", "PRGO", "PVH", "Q", "R", "RHI", "RIG", "RRC", "SATS", "SEDG", "SIG", "SKYD", "SLG", "SLM", "SOLS", "TDC", "TFC", "TFX", "THC", "TRIP", "UA", "UNM", "URBN", "VFC", "VMRK", "VNO", "VNT", "VTR", "VYLR", "WEC", "WELL", "WHR", "WU", "XRAY", "XRX", "ZION"], "stale_price_excluded": ["MKTX"]}/*__RADAR_DATA_END__*/;
+const b = D.market_breadth || {};
+document.getElementById("title").textContent = `장마감 레이더 (${D.schema_version || ""})`;
+document.getElementById("meta").textContent = `기준일: ${b.as_of_date} | 섹터 참고: ${(D.stage1_2_context?.stage2_top_sectors || []).join(", ")} | 지연제외: ${b.stale_price_excluded_count ?? 0}`;
+const fmtPct = x => (x === null || x === undefined) ? "-" : `${(x*100).toFixed(2)}%`;
+const kpis = [
+  ["유효 유니버스", b.active_universe_count],
+  ["상승 비율(1D)", fmtPct(b.advancing_ratio_1d)],
+  ["MA20 상회", fmtPct(b.pct_above_ma20)],
+  ["MA50 상회", fmtPct(b.pct_above_ma50)],
+  ["MA200 상회", fmtPct(b.pct_above_ma200)],
+  ["UNRATED", b.unrated_count],
+];
+document.getElementById("kpis").innerHTML = kpis.map(([k,v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v ?? "-"}</div></div>`).join("");
+document.getElementById("rows").innerHTML = (D.top_candidates || []).map(r => `
+  <tr>
+    <td><b>${r.ticker}</b></td>
+    <td>${r.close ?? "-"}</td>
+    <td>${r.ret_1d_pct ?? "-"}%</td>
+    <td>${r.ret_20d_pct ?? "-"}%</td>
+    <td class="${r.trend_ok ? "ok" : ""}">${r.trend_ok ? "OK" : "OFF"}</td>
+    <td>${r.fundamental_tier}</td>
+    <td>${r.fundamental_score ?? "-"}</td>
+    <td>${(r.warnings || []).map(w => `<span class="tag">${w}</span>`).join("") || "-"}</td>
+  </tr>`).join("");
+document.getElementById("unrated").textContent = `UNRATED 격리 (${(D.unrated_isolated || []).length}): ${(D.unrated_isolated || []).join(", ") || "없음"}`;
+</script>
+</body>
+</html>
