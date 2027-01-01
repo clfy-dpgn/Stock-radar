@@ -19,7 +19,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install --quiet pandas numpy pyarrow yfinance
-      - run: python scripts/build_daily_radar.py
+      - name: Build Daily Radar
+        env:
+          YF_CACHE_DIR: /tmp/yf_cache
+          XDG_CACHE_HOME: /tmp/yf_cache
+        run: |
+          rm -rf /tmp/yf_cache
+          mkdir -p /tmp/yf_cache
+          python scripts/build_daily_radar.py
       - name: Commit & Push
         run: |
           git config user.name "github-actions[bot]"
