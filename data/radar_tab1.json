@@ -14,21 +14,21 @@
       {
         "ticker": "XLV",
         "sector_kr": "헬스케어",
-        "status": "둔화",
+        "status": "주도",
         "confirm_score": 74,
         "lead_score": 37
       },
       {
         "ticker": "XLC",
         "sector_kr": "커뮤니케이션",
-        "status": "둔화",
+        "status": "선행후보",
         "confirm_score": 73,
         "lead_score": 45
       },
       {
         "ticker": "XLE",
         "sector_kr": "에너지",
-        "status": "둔화",
+        "status": "부상",
         "confirm_score": 65,
         "lead_score": 57
       },
