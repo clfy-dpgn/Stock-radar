@@ -95,15 +95,29 @@ def _resolve_sector_kr(info: dict) -> str:
 # ---------------------------------------------------------
 def fetch_macro_and_sectors():
     all_tickers = MACRO_TICKERS + list(SECTORS.keys())
-    raw = yf.download(all_tickers, period="2y", interval="1d", auto_adjust=True, progress=False)
-    closes = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw
-    closes = closes.ffill().dropna(how="all")
-    closes.index = pd.to_datetime(closes.index).tz_localize(None)
-    missing = [t for t in all_tickers if t not in closes.columns or closes[t].dropna().empty]
-    if missing:
-        raise RuntimeError(f"거시/섹터 필수 티커 수집 실패: {missing}")
-    return closes
+    last_missing = []
 
+    for attempt in range(3):
+        raw = yf.download(
+            all_tickers,
+            period="2y",
+            interval="1d",
+            auto_adjust=True,
+            progress=False,
+            threads=False,  # SQLite 'database is locked' 방지
+        )
+        closes = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw
+        closes = closes.ffill().dropna(how="all")
+        closes.index = pd.to_datetime(closes.index).tz_localize(None)
+        last_missing = [
+            t for t in all_tickers
+            if t not in closes.columns or closes[t].dropna().empty
+        ]
+        if not last_missing:
+            return closes
+        time.sleep(2 * (attempt + 1))
+
+    raise RuntimeError(f"거시/섹터 필수 티커 수집 실패: {last_missing}")
 
 # ---------------------------------------------------------
 # 1. Stage 1 (거시 레짐 + 8단계)
