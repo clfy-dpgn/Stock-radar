@@ -1,5 +1,6 @@
 import json
 import time
+import urllib.request
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -10,6 +11,7 @@ S3_PATH = ROOT / "data/stage3_latest.parquet"
 RADAR_JSON = ROOT / "data/radar_tab1.json"
 VIEWER_HTML = ROOT / "templates/radar_viewer.html"
 OUT_HTML = ROOT / "index.html"
+SECTOR_CACHE = ROOT / "data/sector_cache.json"
 
 SECTORS = {
     "XLK": "정보기술", "XLF": "금융", "XLI": "산업재", "XLY": "경기소비재",
@@ -90,6 +92,58 @@ def _resolve_sector_kr(info: dict) -> str:
     return "기타"
 
 
+def load_sector_map(tickers: list[str]) -> dict:
+    """data/sector_cache.json에서 섹터를 읽고, 없는 티커만 자동 보충 후 저장."""
+    cache = {}
+    if SECTOR_CACHE.exists():
+        try:
+            cache = json.loads(SECTOR_CACHE.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+
+    missing = [t for t in tickers if t not in cache or cache[t] == "기타"]
+    if not missing:
+        return cache
+
+    # 1) 위키피디아 S&P 500 테이블에서 일괄 매핑
+    try:
+        from bs4 import BeautifulSoup
+
+        req = urllib.request.Request(
+            "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
+        soup = BeautifulSoup(html, "html.parser")
+        table = soup.find("table", {"id": "constituents"})
+        if table:
+            for tr in table.find_all("tr")[1:]:
+                tds = tr.find_all("td")
+                if len(tds) >= 3:
+                    sym = tds[0].get_text(strip=True).replace(".", "-")
+                    sec_en = tds[2].get_text(strip=True)
+                    sec_kr = SECTOR_ALIAS_TO_KR.get(sec_en.upper())
+                    if sec_kr:
+                        cache[sym] = sec_kr
+    except Exception:
+        pass
+
+    # 2) 여전히 남은 티커만 yfinance로 보충
+    still_missing = [t for t in tickers if t not in cache or cache[t] == "기타"]
+    for t in still_missing:
+        try:
+            sec_en = (yf.Ticker(t).info or {}).get("sector", "")
+            sec_kr = SECTOR_ALIAS_TO_KR.get(str(sec_en).strip().upper())
+            if sec_kr:
+                cache[t] = sec_kr
+        except Exception:
+            continue
+
+    SECTOR_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    SECTOR_CACHE.write_text(json.dumps(cache, indent=2, ensure_ascii=False), encoding="utf-8")
+    return cache
+
+
 # ---------------------------------------------------------
 # 0. 거시 + 11개 섹터 통합 1회 다운로드
 # ---------------------------------------------------------
@@ -118,6 +172,7 @@ def fetch_macro_and_sectors():
         time.sleep(2 * (attempt + 1))
 
     raise RuntimeError(f"거시/섹터 필수 티커 수집 실패: {last_missing}")
+
 
 # ---------------------------------------------------------
 # 1. Stage 1 (거시 레짐 + 8단계)
@@ -353,10 +408,14 @@ def evaluate_stage2_3_4(
     sort_cols = ["trend_ok", "pre_final_score", "base_score"] if "trend_ok" in out.columns else ["pre_final_score", "base_score"]
     out = out.sort_values(sort_cols, ascending=[False] * len(sort_cols)).reset_index(drop=True)
 
-    # 5) 동일 섹터 쏠림 완화 (같은 섹터 2번째 종목부터 순차 감점)
+    # 5) 동일 섹터 쏠림 완화 (같은 섹터 2번째 종목부터 순차 감점, '기타' 제외)
     if same_sector_penalty > 0:
         out["sector_rank"] = out.groupby(sector_col).cumcount()
-        out["diversity_penalty"] = (out["sector_rank"] * same_sector_penalty).round(2)
+        out["diversity_penalty"] = np.where(
+            out[sector_col] == "기타",
+            0.0,
+            (out["sector_rank"] * same_sector_penalty).round(2),
+        )
         out["final_score"] = (out["pre_final_score"] - out["diversity_penalty"]).round(2)
         final_sort = ["trend_ok", "final_score", "base_score"] if "trend_ok" in out.columns else ["final_score", "base_score"]
         out = out.sort_values(final_sort, ascending=[False] * len(final_sort)).reset_index(drop=True)
@@ -378,6 +437,7 @@ def run_stage3_4(spy_series: pd.Series, sector_status_map: dict):
     s3 = s3.dropna(subset=["ticker"]).drop_duplicates(subset=["ticker"], keep="last")
     tickers = s3["ticker"].astype(str).unique().tolist()
     s3_map = s3.set_index("ticker").to_dict("index")
+    sector_cache = load_sector_map(tickers)
 
     frames = []
     for i in range(0, len(tickers), 100):
@@ -500,7 +560,7 @@ def run_stage3_4(spy_series: pd.Series, sector_status_map: dict):
         rows.append({
             "ticker": t,
             "company_name": info.get("company_name", t),
-            "sector_kr": _resolve_sector_kr(info),
+            "sector_kr": sector_cache.get(t) or _resolve_sector_kr(info),
             "close": c,
             "ret_1d": ret_1d,
             "ret_20d": ret_20d,
